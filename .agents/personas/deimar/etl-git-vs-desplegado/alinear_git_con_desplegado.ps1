@@ -51,7 +51,15 @@ $projRel = "$Carpeta/$Proyecto"
 $projPath = Join-Path $repoPath ($projRel -replace '/', '\')
 if (-not (Test-Path (Join-Path $repoPath '.git'))) { throw "No existe el clon $repoPath. Clónalo primero (scripts\clonar-analitica.ps1 del cockpit)." }
 
-function Invoke-Git { param([string[]]$GitArgs) $out = & git -C $repoPath @GitArgs 2>&1; if ($LASTEXITCODE -ne 0) { throw "git $($GitArgs -join ' ') falló: $out" }; $out }
+function Invoke-Git {
+    # git escribe avisos normales en stderr (p. ej. «To https://…» en el push); PowerShell 5.1 con Stop los toma como error.
+    # Se juzga solo por el código de salida.
+    param([string[]]$GitArgs)
+    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $out = & git -C $repoPath @GitArgs 2>&1 | ForEach-Object { "$_" } } finally { $ErrorActionPreference = $prev }
+    if ($LASTEXITCODE -ne 0) { throw "git $($GitArgs -join ' ') falló: $out" }
+    $out
+}
 function Hide-Secret([string]$t) { $t -replace '(?i)(password|pwd)\s*=[^;"&<]*', '$1=***' }
 
 # ---------------- 1. Lo desplegado ----------------
